@@ -16,6 +16,7 @@ group :development do
   gem 'rubocop-rake'
   gem 'rubocop-rspec'
   gem 'ruby-lsp'
+  gem 'yard'
 end
 
 group :test do

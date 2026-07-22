@@ -3,12 +3,26 @@
 require 'json'
 require 'pp'
 require 'rest-client'
+require 'uri'
 require 'socket'
 
 require_relative 'satelliteapi/version'
 
+def sanitize_string(str)
+  str.gsub(' ', '+')
+end
+
+# Turns a hash of query parameters into a string
+# @param query [Hash] A hash of query parameters.
+# @return [String]
+def query_to_s(query)
+  query.map do |k, v|
+    "#{sanitize_string(k)}=#{sanitize_string(v)}"
+  end.join('&')
+end
+
 module SatelliteApi
-  # @summary Represents the API for a satellite instance.
+  # Represents the API for a satellite instance.
   class Api
     attr_accessor :verbose # :Boolean
     attr_accessor :username, :password, :katello_url, :api_url, :instance_url # :String
@@ -20,10 +34,11 @@ module SatelliteApi
     # @param verbose [Boolean] If set to true, enables extra debug output, specifically the url strings for requests.
     # @param verify_ssl [Integer] Defaults to OpenSSL::SSL::VERIFY_NONE (as many Satellite instances have self-signed
     #   certs). Set to something else to change SSL verification.
-    # @rbs (String, String, String, verbose: ?Boolean) -> SatelliteApi
     def initialize(instance_url, username, password, verbose: false, verify_ssl: OpenSSL::SSL::VERIFY_NONE)
       # Ensure instance_url doesn't end with a trailing slash
-      @instance_url = instance_url.chomp('/')
+      @instance_url = URI.parse(instance_url)
+      raise "Invalid HTTP/HTTPS uri #{instance_url}" unless @instance_url.is_a? URI::HTTP
+
       @username = username
       @password = password
       @api_url = '/api'
@@ -42,7 +57,7 @@ module SatelliteApi
       puts "Payload: #{JSON.pretty_generate(payload)}" if @verbose && !payload.nil?
       response = RestClient::Request.execute(
         method: method,
-        url: instance_url + url,
+        url: (instance_url + url).to_str,
         user: @username,
         password: @password,
         verify_ssl: @verify_ssl,
@@ -58,7 +73,6 @@ module SatelliteApi
     # @param request [String] The `url` request, such as `/content_views?noncomposite=true`
     # @param katello [Boolean] If true, uses the katello api rather than the base Satellite api
     # @return [Hash] the parsed response.
-    # @rbi (String, katello: ?Boolean) -> untyped
     def get(request, katello: false)
       url_base = katello ? @katello_url : @api_url
       url = url_base + request
@@ -69,11 +83,9 @@ module SatelliteApi
     # # @param request [String] The `url` request, such as `/content_views?noncomposite=true`
     # @param katello [Boolean] If true, uses the katello api rather than the base Satellite api
     # @return [Hash] the parsed response.
-    # @rbi (String, ?Boolean katello) -> untyped
     def delete(request, katello: false)
       url_base = katello ? @katello_url : @api_url
       url = url_base + request
-      pp url
       request(:delete, url)
     end
 
@@ -83,7 +95,6 @@ module SatelliteApi
     # @param payload [Hash] The payload as a hash.
     # @param katello [Boolean] if true, uses the katello api rather than the base Satellite api
     # @return [Hash] the parsed response
-    # @rbi (String, Hash, ?Boolean katello) -> untyped
     def post(request, payload, katello: false)
       url_base = katello ? @katello_url : @api_url
       url = url_base + request
@@ -96,7 +107,6 @@ module SatelliteApi
     # @param payload [Hash] The payload as a hash.
     # @param katello [Boolean] if true, uses the katello api rather than the base Satellite api
     # @return [Hash] the parsed response
-    # @rbi (String, Hash, ?Boolean katello) -> untyped
     def put(request, payload, katello: false)
       url_base = katello ? @katello_url : @api_url
       url = url_base + request
@@ -107,7 +117,6 @@ module SatelliteApi
     #
     # @param request The `url` request, such as `/content_views?noncomposite=true`
     # @return [Hash] the parsed response
-    # @rbi (String) -> untyped
     def get_katello(request)
       get(request, katello: true)
     end
@@ -117,7 +126,6 @@ module SatelliteApi
     # @param request [String] the `url` request, such as `/content_views?noncomposite=true`
     # @param payload [Hash] The payload as a hash.
     # @return [Hash] the parsed response
-    # @rbi (String, Hash) -> untyped
     def post_katello(request, payload)
       post(request, payload, katello: true)
     end
@@ -127,7 +135,6 @@ module SatelliteApi
     # @param request [String] the `url` request, such as `/content_views?noncomposite=true`
     # @param payload [Hash] The payload as a hash.
     # @return [Hash] the parsed response
-    # @rbi (String, Hash) -> untyped
     def put_katello(request, payload)
       put(request, payload, katello: true)
     end
@@ -136,13 +143,12 @@ module SatelliteApi
     #
     # @param request [String] the `url` request, such as `/content_views?noncomposite=true`
     # @return [Hash] the parsed response
-    # @rbi (String) -> untyped
     def delete_katello(request)
       delete(request, katello: true)
     end
   end
 
-  # @summary Represents the Satellite instance, for more "structured" interactions.
+  # Represents the Satellite instance, for more "structured" interactions.
   class Instance
     attr_accessor :api # SatelliteApi
 
@@ -152,19 +158,26 @@ module SatelliteApi
     # @param verbose [Boolean] If set to true, enables extra debug output, specifically the url strings for requests.
     # @param verify_ssl [Integer] Defaults to OpenSSL::SSL::VERIFY_NONE (as many Satellite instances have self-signed
     #   certs). Set to something else to change SSL verification.
-    # @rbs (String, String, String, verbose: ?Boolean) -> SatelliteApi
     def initialize(instance_url, username, password, verbose: false, verify_ssl: OpenSSL::SSL::VERIFY_NONE)
       @api = Api.new(instance_url, username, password, verbose: verbose, verify_ssl: verify_ssl)
     end
 
     # @param search [String] The search string, spaces will be replaced with +.
     # @return [Hash] Results hash from the search.
-    def hosts(search = '')
-      if search.empty?
-        @api.get('/hosts?per_page=1000')
-      else
-        @api.get("/hosts?search=#{search.gsub!(' ', '+')}&per_page=1000")
-      end
+    def hosts(search: nil, per_page: 'all', order: nil, include: nil, organization_id: nil,
+              location_id: nil, hostgroup_id: nil, thin: nil)
+      query = query_to_s({
+        search: search,
+        per_page: per_page,
+        order: order,
+        include: include,
+        organization_id: organization_id,
+        location_id: location_id,
+        hostgroup_id: hostgroup_id,
+        thin: thin
+      }.compact)
+
+      @api.get("/hosts?#{query}")
     end
   end
 end

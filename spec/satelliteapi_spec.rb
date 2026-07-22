@@ -16,7 +16,7 @@ RSpec.describe SatelliteApi::Api do
 
   describe '#initialize' do
     it 'sets the instance variables correctly' do
-      expect(api.instance_url).to eq(instance_url)
+      expect(api.instance_url.to_s).to eq(instance_url)
       expect(api.username).to eq(username)
       expect(api.password).to eq(password)
       expect(api.api_url).to eq('/api')
@@ -29,10 +29,6 @@ RSpec.describe SatelliteApi::Api do
       expect(verbose_api.verbose).to be(true)
     end
 
-    it 'removes trailing slash from instance_url if present' do
-      api_with_slash = described_class.new("#{instance_url}/", username, password)
-      expect(api_with_slash.instance_url).to eq(instance_url)
-    end
   end
 
   describe '#get' do
