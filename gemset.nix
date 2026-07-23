@@ -644,6 +644,18 @@
     targets = [];
     version = "3.26.2";
   };
+  webrick = {
+    groups = ["development"];
+    platforms = [];
+    source = {
+      remotes = ["https://rubygems.org"];
+      sha256 = "0ca1hr2rxrfw7s613rp4r4bxb454i3ylzniv9b9gxpklqigs3d5y";
+      target = "ruby";
+      type = "gem";
+    };
+    targets = [];
+    version = "1.9.2";
+  };
   yard = {
     groups = ["development"];
     platforms = [];
@@ -655,5 +667,18 @@
     };
     targets = [];
     version = "0.9.45";
+  };
+  yard-rspec = {
+    dependencies = ["yard"];
+    groups = ["development"];
+    platforms = [];
+    source = {
+      remotes = ["https://rubygems.org"];
+      sha256 = "1daxh5w7gf1zs2v535mpsv2sd87zpfnxffplc2j3yc6armq317pm";
+      target = "ruby";
+      type = "gem";
+    };
+    targets = [];
+    version = "0.1";
   };
 }

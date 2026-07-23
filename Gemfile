@@ -17,6 +17,8 @@ group :development do
   gem 'rubocop-rspec'
   gem 'ruby-lsp'
   gem 'yard'
+  gem 'yard-rspec'
+  gem 'webrick'
 end
 
 group :test do

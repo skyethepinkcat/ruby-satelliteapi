@@ -8,6 +8,9 @@ require 'socket'
 
 require_relative 'satelliteapi/version'
 
+# Sanitizes a string to be query-safe.
+# @param str [String] String to be sanitized.
+# @return [String]
 def sanitize_string(str)
   str.gsub(' ', '+')
 end
@@ -52,6 +55,7 @@ module SatelliteApi
     # @param method [Symbol] Can be a :get, :post, :delete, :put, or any other HTTP request method.
     # @param url [String] The url to add to the base_url of the api.
     # @param payload [Hash] Optional, the payload to send.
+    # @return [Hash] The parsed response.
     def request(method, url, payload: nil)
       puts "#{method.to_s.upcase}: #{instance_url + url}" if @verbose
       puts "Payload: #{JSON.pretty_generate(payload)}" if @verbose && !payload.nil?
