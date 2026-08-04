@@ -20,7 +20,6 @@ RSpec.describe SatelliteApi::Api do
       expect(api.username).to eq(username)
       expect(api.password).to eq(password)
       expect(api.api_url).to eq('/api')
-      expect(api.katello_url).to eq('/katello/api')
       expect(api.verbose).to be(false)
     end
 
@@ -57,8 +56,8 @@ RSpec.describe SatelliteApi::Api do
       expect(result).to eq({ 'result' => 'success' })
     end
 
-    it 'performs a GET request to the Katello API endpoint when katello: true' do
-      result = api.get('/test', katello: true)
+    it 'performs a GET request to the Katello API endpoint when prefix: katello' do
+      result = api.get('/test', prefix: 'katello')
       expect(result).to eq({ 'result' => 'katello_success' })
     end
   end
@@ -108,8 +107,8 @@ RSpec.describe SatelliteApi::Api do
       expect(result).to eq({ 'result' => 'put_success' })
     end
 
-    it 'performs a PUT request with payload to the Katello API endpoint when katello: true' do
-      result = api.put('/test', payload, katello: true)
+    it 'performs a PUT request with payload to the Katello API endpoint when prefix: katello' do
+      result = api.put('/test', payload, prefix: 'katello')
       expect(result).to eq({ 'result' => 'katello_put_success' })
     end
   end

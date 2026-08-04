@@ -7,11 +7,16 @@ require 'socket'
 
 require_relative 'satelliteapi/version'
 
+# @summary Internal use. Combines urls in an array such that ['foo', 'api/', '/bar', ] becomes '/foo/api/bar'
+def combine_url(urls)
+  "/#{urls.reject { |url| url.nil? or url.empty? }.map { |url| url.chomp('/').reverse.chomp('/').reverse }.join('/')}"
+end
+
 module SatelliteApi
   # @summary Represents the API for a satellite instance.
   class Api
     attr_accessor :verbose # :Boolean
-    attr_accessor :username, :password, :katello_url, :api_url, :instance_url # :String
+    attr_accessor :username, :password, :api_url, :instance_url # :String
     attr_accessor :verify_ssl # :Integer
 
     # @param username [String] API username
@@ -27,7 +32,6 @@ module SatelliteApi
       @username = username
       @password = password
       @api_url = '/api'
-      @katello_url = '/katello/api'
       @verbose = verbose
       @verify_ssl = verify_ssl
     end
@@ -56,24 +60,23 @@ module SatelliteApi
     # Performs a GET by using the passed URL location.
     #
     # @param request [String] The `url` request, such as `/content_views?noncomposite=true`
-    # @param katello [Boolean] If true, uses the katello api rather than the base Satellite api
+    # @param prefix [String] The prefix of the request to use a particular part of the api, such as
+    #        katello.
     # @return [Hash] the parsed response.
     # @rbi (String, katello: ?Boolean) -> untyped
-    def get(request, katello: false)
-      url_base = katello ? @katello_url : @api_url
-      url = url_base + request
+    def get(request, prefix: nil)
+      url = combine_url([prefix, 'api', request])
       request(:get, url)
     end
 
     # Performs a DELETE by using the passed URL location.
-    # # @param request [String] The `url` request, such as `/content_views?noncomposite=true`
-    # @param katello [Boolean] If true, uses the katello api rather than the base Satellite api
+    # @param request [String] The `url` request, such as `/content_views?noncomposite=true`
+    # @param prefix [String] The prefix of the request to use a particular part of the api, such as
+    #        katello.
     # @return [Hash] the parsed response.
     # @rbi (String, ?Boolean katello) -> untyped
-    def delete(request, katello: false)
-      url_base = katello ? @katello_url : @api_url
-      url = url_base + request
-      pp url
+    def delete(request, prefix: nil)
+      url = combine_url([prefix, 'api', request])
       request(:delete, url)
     end
 
@@ -81,12 +84,12 @@ module SatelliteApi
     #
     # @param request [String] The `url` request, such as `/content_views?noncomposite=true`
     # @param payload [Hash] The payload as a hash.
-    # @param katello [Boolean] if true, uses the katello api rather than the base Satellite api
+    # @param prefix [String] The prefix of the request to use a particular part of the api, such as
+    #        katello.
     # @return [Hash] the parsed response
     # @rbi (String, Hash, ?Boolean katello) -> untyped
-    def post(request, payload, katello: false)
-      url_base = katello ? @katello_url : @api_url
-      url = url_base + request
+    def post(request, payload, prefix: nil)
+      url = combine_url([prefix, 'api', request])
       request(:post, url, payload: payload)
     end
 
@@ -94,12 +97,12 @@ module SatelliteApi
     #
     # @param request [String] The `url` request, such as `/content_views?noncomposite=true`
     # @param payload [Hash] The payload as a hash.
-    # @param katello [Boolean] if true, uses the katello api rather than the base Satellite api
+    # @param prefix [String] The prefix of the request to use a particular part of the api, such as
+    #        katello.
     # @return [Hash] the parsed response
     # @rbi (String, Hash, ?Boolean katello) -> untyped
-    def put(request, payload, katello: false)
-      url_base = katello ? @katello_url : @api_url
-      url = url_base + request
+    def put(request, payload, prefix: nil)
+      url = combine_url([prefix, 'api', request])
       request(:put, url, payload: payload)
     end
 
@@ -109,7 +112,7 @@ module SatelliteApi
     # @return [Hash] the parsed response
     # @rbi (String) -> untyped
     def get_katello(request)
-      get(request, katello: true)
+      get(request, prefix: 'katello')
     end
 
     # Performs a POST and passes the data to the URL location with the katello api
@@ -119,7 +122,7 @@ module SatelliteApi
     # @return [Hash] the parsed response
     # @rbi (String, Hash) -> untyped
     def post_katello(request, payload)
-      post(request, payload, katello: true)
+      post(request, payload, prefix: 'katello')
     end
 
     # Performs a PUT and passes the data to the URL location with the katello api
@@ -129,7 +132,7 @@ module SatelliteApi
     # @return [Hash] the parsed response
     # @rbi (String, Hash) -> untyped
     def put_katello(request, payload)
-      put(request, payload, katello: true)
+      put(request, payload, prefix: 'katello')
     end
 
     # Performs a DELETE and passes the data to the URL location with the katello api
@@ -138,7 +141,45 @@ module SatelliteApi
     # @return [Hash] the parsed response
     # @rbi (String) -> untyped
     def delete_katello(request)
-      delete(request, katello: true)
+      delete(request, prefix: 'katello')
+    end
+
+    # Performs a GET by using the passed URL request, with the foreman_puppet api
+    #
+    # @param request The `url` request, such as `/content_views?noncomposite=true`
+    # @return [Hash] the parsed response
+    # @rbi (String) -> untyped
+    def get_puppet(request)
+      get(request, prefix: 'foreman_puppet')
+    end
+
+    # Performs a POST and passes the data to the URL location with the foreman_puppet api
+    #
+    # @param request [String] the `url` request, such as `/content_views?noncomposite=true`
+    # @param payload [Hash] The payload as a hash.
+    # @return [Hash] the parsed response
+    # @rbi (String, Hash) -> untyped
+    def post_puppet(request, payload)
+      post(request, payload, prefix: 'foreman_puppet')
+    end
+
+    # Performs a PUT and passes the data to the URL location with the foreman_puppet api
+    #
+    # @param request [String] the `url` request, such as `/content_views?noncomposite=true`
+    # @param payload [Hash] The payload as a hash.
+    # @return [Hash] the parsed response
+    # @rbi (String, Hash) -> untyped
+    def put_puppet(request, payload)
+      put(request, payload, prefix: 'foreman_puppet')
+    end
+
+    # Performs a DELETE and passes the data to the URL location with the foreman_puppet api
+    #
+    # @param request [String] the `url` request, such as `/content_views?noncomposite=true`
+    # @return [Hash] the parsed response
+    # @rbi (String) -> untyped
+    def delete_puppet(request)
+      delete(request, prefix: 'foreman_puppet')
     end
   end
 
